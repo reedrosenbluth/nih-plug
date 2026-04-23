@@ -1,8 +1,9 @@
 //! [Slint](https://slint.dev/) editor support for NIH plug.
 //!
 //! This crate provides a [`create_slint_editor()`] function that can be used to create
-//! an [`Editor`] implementation using the Slint GUI framework. It uses software rendering
-//! via Slint's `MinimalSoftwareWindow` and blits the result to the window using softbuffer.
+//! an [`Editor`] implementation using the Slint GUI framework. Rendering goes through
+//! Slint's FemtoVG renderer on a wgpu backend: a custom `WindowAdapter` owns the
+//! `FemtoVGRenderer<WGPUBackend>` and draws directly into the DAW-provided window.
 //!
 //! # Compatibility Note
 //!
@@ -22,6 +23,7 @@ use std::sync::Arc;
 
 mod editor;
 mod event_translation;
+mod femtovg_window;
 mod platform;
 mod window_handler;
 

@@ -17,8 +17,9 @@ default = []
 [dependencies]
 nih_plug = { path = "..", default-features = false }
 baseview = { git = "https://github.com/reedrosenbluth/baseview" }
-slint = { version = "1.14", default-features = false, features = ["std", "renderer-software", "compat-1-2"] }
-softbuffer = { version = "0.4.6", default-features = false, features = ["kms", "x11"] }
+slint = { version = "1.14", default-features = false, features = ["std", "renderer-femtovg-wgpu", "compat-1-2"] }
+i-slint-renderer-femtovg = { version = "1.14", default-features = false, features = ["wgpu"] }
+wgpu = "27"
 raw-window-handle = "0.5"
 raw-window-handle-06 = { package = "raw-window-handle", version = "0.6" }
 crossbeam = "0.8"
