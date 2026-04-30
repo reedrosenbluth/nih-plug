@@ -309,7 +309,7 @@ checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 [[package]]
 name = "baseview"
 version = "0.1.0"
-source = "git+https://github.com/reedrosenbluth/baseview#cd6717d7d4cb529505d3804346c1032e24142ef3"
+source = "git+https://github.com/reedrosenbluth/baseview?rev=cd6717d7d4cb529505d3804346c1032e24142ef3#cd6717d7d4cb529505d3804346c1032e24142ef3"
 dependencies = [
  "cocoa",
  "core-foundation 0.9.4",
