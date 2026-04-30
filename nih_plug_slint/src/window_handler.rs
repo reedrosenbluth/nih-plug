@@ -16,43 +16,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-/// Install a panic hook that logs panic details via stderr.
-///
-/// Uses `eprintln!` rather than the framework logger because the logger may not
-/// be safe to use during a panic. The original hook is preserved so the host
-/// still sees the panic in its usual form.
-fn install_panic_hook() {
-    use std::sync::Once;
-    static HOOK_INSTALLED: Once = Once::new();
-
-    HOOK_INSTALLED.call_once(|| {
-        let original_hook = std::panic::take_hook();
-        std::panic::set_hook(Box::new(move |panic_info| {
-            let msg = if let Some(s) = panic_info.payload().downcast_ref::<&str>() {
-                s.to_string()
-            } else if let Some(s) = panic_info.payload().downcast_ref::<String>() {
-                s.clone()
-            } else {
-                "Unknown panic payload".to_string()
-            };
-
-            let location = if let Some(loc) = panic_info.location() {
-                format!("{}:{}:{}", loc.file(), loc.line(), loc.column())
-            } else {
-                "unknown location".to_string()
-            };
-
-            eprintln!("nih_plug_slint PANIC: {} at {}", msg, location);
-
-            original_hook(panic_info);
-        }));
-    });
-}
-
 /// The Slint window handler that implements baseview's WindowHandler trait.
 pub struct SlintWindowHandler<C: slint::ComponentHandle + 'static> {
-    #[allow(dead_code)]
-    gui_context: Arc<dyn GuiContext>,
     slint_state: Arc<SlintState>,
 
     /// Our custom window adapter, which owns the FemtoVG/WGPU renderer.
@@ -101,8 +66,6 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
     where
         F: Fn(Arc<dyn GuiContext>, SlintMouseControl) -> C + Send + Sync + 'static,
     {
-        install_panic_hook();
-
         let (unscaled_width, unscaled_height) = slint_state.size();
         let physical_width = (unscaled_width as f32 * scale_factor).round() as u32;
         let physical_height = (unscaled_height as f32 * scale_factor).round() as u32;
@@ -129,7 +92,7 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
         // Stash the window so the component factory's Slint instance uses it.
         set_pending_window(slint_window.clone());
 
-        let component = component_factory(Arc::clone(&gui_context), mouse_control.clone());
+        let component = component_factory(gui_context, mouse_control.clone());
 
         component.show().expect("Failed to show Slint component");
 
@@ -140,7 +103,6 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
         slint_window.force_redraw();
 
         Self {
-            gui_context,
             slint_state,
             slint_window,
             component,
