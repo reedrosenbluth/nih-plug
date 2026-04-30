@@ -19,9 +19,9 @@ nih_plug = { path = "..", default-features = false }
 # Fork of RustAudio/baseview that adds `enable_unbounded_mouse_movement` for
 # DAW-style knob/slider drag. Pinned by rev so plugin builds stay reproducible.
 baseview = { git = "https://github.com/reedrosenbluth/baseview", rev = "cd6717d7d4cb529505d3804346c1032e24142ef3" }
-slint = { version = "1.14", default-features = false, features = ["std", "renderer-femtovg-wgpu", "compat-1-2"] }
-i-slint-renderer-femtovg = { version = "1.14", default-features = false, features = ["wgpu"] }
-wgpu = "27"
+slint = { version = "1.16", default-features = false, features = ["std", "renderer-femtovg-wgpu", "compat-1-2"] }
+i-slint-renderer-femtovg = { version = "1.16", default-features = false, features = ["wgpu"] }
+wgpu = "28"
 raw-window-handle = "0.5"
 raw-window-handle-06 = { package = "raw-window-handle", version = "0.6" }
 crossbeam = "0.8"

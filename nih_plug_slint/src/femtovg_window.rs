@@ -48,7 +48,7 @@ impl NihPlugSlintWindow {
         physical_size: PhysicalSize,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.renderer
-            .set_window_handle(window_handle, physical_size, None)
+            .set_surface(window_handle, physical_size, None)
     }
 
     pub fn set_physical_size(&self, size: PhysicalSize) {
