@@ -9,21 +9,11 @@
 
 use i_slint_renderer_femtovg::wgpu::WGPUBackend;
 use i_slint_renderer_femtovg::{FemtoVGRenderer, FemtoVGRendererExt};
+use nih_plug::nih_warn;
 use slint::platform::{Renderer, WindowAdapter, WindowEvent};
 use slint::{PhysicalSize, WindowSize};
 use std::cell::Cell;
-use std::io::Write;
 use std::rc::{Rc, Weak};
-
-fn debug_log(msg: &str) {
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open("/tmp/nih_plug_slint_debug.log")
-    {
-        let _ = writeln!(file, "{}", msg);
-    }
-}
 
 /// Window adapter injected into Slint via our custom `Platform` impl.
 ///
@@ -73,7 +63,7 @@ impl NihPlugSlintWindow {
     pub fn draw_if_needed(&self) -> bool {
         if self.needs_redraw.replace(false) {
             if let Err(e) = self.renderer.render() {
-                debug_log(&format!("FemtoVG render error: {:?}", e));
+                nih_warn!("FemtoVG render error: {:?}", e);
             }
             true
         } else {

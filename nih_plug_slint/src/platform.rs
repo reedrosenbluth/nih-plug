@@ -8,20 +8,9 @@
 use crate::femtovg_window::NihPlugSlintWindow;
 use slint::platform::{Platform, PlatformError, WindowAdapter};
 use std::cell::RefCell;
-use std::io::Write;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
-
-fn debug_log(msg: &str) {
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open("/tmp/nih_plug_slint_debug.log")
-    {
-        let _ = writeln!(file, "{}", msg);
-    }
-}
 
 static PLATFORM_START_TIME: OnceLock<Instant> = OnceLock::new();
 
@@ -42,30 +31,19 @@ pub fn set_pending_window(window: Rc<NihPlugSlintWindow>) {
 /// Ensures the Slint platform is initialized. This function is idempotent and safe
 /// to call multiple times - it will only initialize the platform once.
 pub fn ensure_slint_platform() {
-    debug_log("ensure_slint_platform() called");
-
     PLATFORM_START_TIME.get_or_init(|| {
-        debug_log("First-time platform initialization...");
         let start_time = Instant::now();
 
         let platform = NihPlugSlintPlatform;
-        match slint::platform::set_platform(Box::new(platform)) {
-            Ok(()) => {
-                debug_log("Slint platform set successfully");
-            }
-            Err(e) => {
-                debug_log(&format!("FAILED to set Slint platform: {:?}", e));
-                panic!(
-                    "Failed to set Slint platform - another platform may already be set: {:?}",
-                    e
-                );
-            }
+        if let Err(e) = slint::platform::set_platform(Box::new(platform)) {
+            panic!(
+                "Failed to set Slint platform - another platform may already be set: {:?}",
+                e
+            );
         }
 
         start_time
     });
-
-    debug_log("ensure_slint_platform() completed");
 }
 
 /// Custom Slint platform for NIH-plug integration.
@@ -81,10 +59,8 @@ impl Platform for NihPlugSlintPlatform {
         let pending = PENDING_WINDOW.with(|cell| cell.borrow_mut().take());
 
         if let Some(window) = pending {
-            debug_log("Using pending window!");
             Ok(window)
         } else {
-            debug_log("No pending window — component creation happened outside open_parented()");
             Err(PlatformError::Other(
                 "nih_plug_slint: no pending window available. \
                  The Slint component must be created from inside the baseview \

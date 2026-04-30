@@ -5,28 +5,22 @@ use crate::event_translation::translate_event;
 use crate::femtovg_window::NihPlugSlintWindow;
 use crate::platform::set_pending_window;
 use crate::{SlintMouseControl, SlintState};
+use nih_plug::nih_warn;
 use nih_plug::prelude::GuiContext;
 use slint::platform::WindowAdapter;
 use slint::{LogicalPosition, PhysicalSize};
 use std::cell::RefCell;
-use std::io::Write;
 use std::num::{NonZeroIsize, NonZeroU32};
 use std::ptr::NonNull;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-fn debug_log(msg: &str) {
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open("/tmp/nih_plug_slint_debug.log")
-    {
-        let _ = writeln!(file, "{}", msg);
-    }
-}
-
-/// Install a panic hook that logs panic details to our debug log
+/// Install a panic hook that logs panic details via stderr.
+///
+/// Uses `eprintln!` rather than the framework logger because the logger may not
+/// be safe to use during a panic. The original hook is preserved so the host
+/// still sees the panic in its usual form.
 fn install_panic_hook() {
     use std::sync::Once;
     static HOOK_INSTALLED: Once = Once::new();
@@ -48,9 +42,9 @@ fn install_panic_hook() {
                 "unknown location".to_string()
             };
 
-            debug_log(&format!("PANIC DETAILS: {} at {}", msg, location));
+            eprintln!("nih_plug_slint PANIC: {} at {}", msg, location);
 
-            let _ = &original_hook;
+            original_hook(panic_info);
         }));
     });
 }
@@ -108,18 +102,12 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
         F: Fn(Arc<dyn GuiContext>, SlintMouseControl) -> C + Send + Sync + 'static,
     {
         install_panic_hook();
-        debug_log("SlintWindowHandler::new() starting");
 
         let (unscaled_width, unscaled_height) = slint_state.size();
         let physical_width = (unscaled_width as f32 * scale_factor).round() as u32;
         let physical_height = (unscaled_height as f32 * scale_factor).round() as u32;
-        debug_log(&format!(
-            "Window size: {}x{} (scale: {})",
-            physical_width, physical_height, scale_factor
-        ));
 
         // Build our custom Slint window adapter (owns the FemtoVG/WGPU renderer).
-        debug_log("Creating NihPlugSlintWindow...");
         let slint_window = NihPlugSlintWindow::new();
         slint_window.set_scale_factor(scale_factor);
         slint_window.set_physical_size(PhysicalSize::new(physical_width, physical_height));
@@ -130,36 +118,24 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
             .dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor });
 
         // Bring up the wgpu surface using the baseview parent window's raw handles.
-        debug_log("Bringing up FemtoVG/WGPU renderer with window handle...");
         let handle_adapter = BaseviewWindowHandleAdapter::from_baseview(window);
-        match slint_window.bring_up(
+        if let Err(e) = slint_window.bring_up(
             Box::new(handle_adapter),
             PhysicalSize::new(physical_width, physical_height),
         ) {
-            Ok(()) => debug_log("FemtoVG/WGPU renderer initialized"),
-            Err(e) => {
-                debug_log(&format!("FAILED to bring up FemtoVG/WGPU renderer: {:?}", e));
-                panic!("FemtoVG/WGPU renderer init failed: {:?}", e);
-            }
+            panic!("FemtoVG/WGPU renderer init failed: {:?}", e);
         }
 
         // Stash the window so the component factory's Slint instance uses it.
-        debug_log("Setting pending window...");
         set_pending_window(slint_window.clone());
 
-        // Create the component.
-        debug_log("Creating Slint component...");
         let component = component_factory(Arc::clone(&gui_context), mouse_control.clone());
-        debug_log("Slint component created");
 
-        debug_log("Showing Slint component...");
         component.show().expect("Failed to show Slint component");
-        debug_log("Slint component shown");
 
         slint_window
             .window()
             .dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(true));
-        debug_log("Window marked as active");
 
         slint_window.force_redraw();
 
@@ -197,21 +173,13 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
 
     fn on_frame_inner(&mut self) {
         // Check if parameters changed and invoke callback if needed.
-        let flag_value = self.emit_parameters_changed_event.load(Ordering::Relaxed);
-        if flag_value {
-            debug_log("Flag is true, attempting compare_exchange");
-        }
         if self
             .emit_parameters_changed_event
             .compare_exchange(true, false, Ordering::AcqRel, Ordering::Relaxed)
             .is_ok()
         {
-            debug_log("emit_parameters_changed_event flag was set, calling callback");
             if let Some(callback) = &self.on_param_values_changed {
                 callback(&self.component);
-                debug_log("callback completed");
-            } else {
-                debug_log("no callback set");
             }
         }
 
@@ -232,7 +200,7 @@ impl<C: slint::ComponentHandle + 'static> baseview::WindowHandler for SlintWindo
         }));
 
         if let Err(e) = result {
-            debug_log(&format!("PANIC in on_frame: {:?}", e));
+            nih_warn!("nih_plug_slint: panic caught in on_frame: {:?}", e);
         }
     }
 
@@ -250,7 +218,7 @@ impl<C: slint::ComponentHandle + 'static> baseview::WindowHandler for SlintWindo
         match result {
             Ok(status) => status,
             Err(e) => {
-                debug_log(&format!("PANIC in on_event: {:?}", e));
+                nih_warn!("nih_plug_slint: panic caught in on_event: {:?}", e);
                 baseview::EventStatus::Ignored
             }
         }
@@ -265,16 +233,6 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
             let physical_size = window_info.physical_size();
             let new_scale_factor = window_info.scale() as f32;
 
-            debug_log(&format!(
-                "RESIZE: logical={}x{}, physical={}x{}, scale={}, old_scale={}",
-                logical_size.width,
-                logical_size.height,
-                physical_size.width,
-                physical_size.height,
-                new_scale_factor,
-                self.scale_factor
-            ));
-
             self.slint_state.size.store((
                 logical_size.width.round() as u32,
                 logical_size.height.round() as u32,
@@ -284,10 +242,6 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
             self.physical_height = physical_size.height;
 
             if (new_scale_factor - self.scale_factor).abs() > 0.001 {
-                debug_log(&format!(
-                    "Updating scale factor from {} to {}",
-                    self.scale_factor, new_scale_factor
-                ));
                 self.scale_factor = new_scale_factor;
                 self.slint_window.set_scale_factor(new_scale_factor);
                 self.slint_window.window().dispatch_event(
@@ -344,11 +298,8 @@ impl<C: slint::ComponentHandle + 'static> SlintWindowHandler<C> {
                 _ => {}
             }
 
-            match self.slint_window.window().try_dispatch_event(slint_event) {
-                Ok(()) => {}
-                Err(e) => {
-                    debug_log(&format!("Event dispatch error: {:?}", e));
-                }
+            if let Err(e) = self.slint_window.window().try_dispatch_event(slint_event) {
+                nih_warn!("nih_plug_slint: event dispatch error: {:?}", e);
             }
 
             slint::platform::update_timers_and_animations();
