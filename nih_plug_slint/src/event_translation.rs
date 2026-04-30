@@ -1,6 +1,5 @@
 //! Event translation from baseview events to Slint WindowEvents.
 
-use keyboard_types::{Key, KeyState, KeyboardEvent};
 use slint::platform::WindowEvent;
 use slint::{LogicalPosition, LogicalSize};
 
@@ -88,35 +87,6 @@ fn translate_mouse_button(button: baseview::MouseButton) -> Option<slint::platfo
         baseview::MouseButton::Back => Some(slint::platform::PointerEventButton::Other),
         baseview::MouseButton::Forward => Some(slint::platform::PointerEventButton::Other),
         baseview::MouseButton::Other(_) => Some(slint::platform::PointerEventButton::Other),
-    }
-}
-
-fn translate_keyboard_event(event: &KeyboardEvent) -> Option<WindowEvent> {
-    let text = key_to_text(&event.key);
-    match event.state {
-        KeyState::Down => Some(WindowEvent::KeyPressed { text: text.into() }),
-        KeyState::Up => Some(WindowEvent::KeyReleased { text: text.into() }),
-    }
-}
-
-fn key_to_text(key: &Key) -> String {
-
-    match key {
-        Key::Character(s) => s.clone(),
-        Key::Enter => "\n".to_string(),
-        Key::Tab => "\t".to_string(),
-        Key::Backspace => "\u{0008}".to_string(), // Backspace character
-        Key::Delete => "\u{007F}".to_string(),    // Delete character
-        Key::Escape => "\u{001B}".to_string(),    // Escape character
-        Key::ArrowUp => String::new(),            // Special keys don't produce text
-        Key::ArrowDown => String::new(),
-        Key::ArrowLeft => String::new(),
-        Key::ArrowRight => String::new(),
-        Key::Home => String::new(),
-        Key::End => String::new(),
-        Key::PageUp => String::new(),
-        Key::PageDown => String::new(),
-        _ => String::new(),
     }
 }
 

@@ -2493,7 +2493,6 @@ dependencies = [
  "baseview",
  "crossbeam",
  "i-slint-renderer-femtovg",
- "keyboard-types 0.6.2",
  "nih_plug",
  "parking_lot",
  "raw-window-handle 0.5.2",
